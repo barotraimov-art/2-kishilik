@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Chess Online - Click Move</title>
+
+<link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    background: #1b1b1b;
+    color: white;
+    text-align: center;
+    font-family: Arial;
+}
+
+#board {
+    width: 350px;
+    margin: 15px auto;
+    user-select: none;
+}
+
+/* ♟ KULRANG TAHTA */
+.white-1e1d7 { background: #d0d0d0 !important; }
+.black-3c85d { background: #808080 !important; }
+
+#status {
+    background: #2a2a2a;
+    padding: 10px;
+    display: inline-block;
+    border-radius: 6px;
+    margin-top: 10px;
+}
+
+input, button {
+    padding: 8px;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<h3>♟ Chess Online</h3>
+
+<div id="status">Loading...</div>
+<br>
+
+<input id="peerInput" placeholder="6 digit ID">
+<button onclick="connect()">Connect</button>
+
+<div id="board"></div>
+
+<script>
+
+var game = new Chess();
+var board;
+var conn;
+var myColor = 'w';
+var selected = null;
+
+var peer = new Peer(Math.floor(100000 + Math.random() * 900000).toString());
+
+peer.on('open', id => {
+    document.getElementById('status').innerText = "ID: " + id;
+});
+
+peer.on('connection', c => {
+    conn = c;
+    myColor = 'w';
+    startConn();
+});
+
+function connect() {
+    var id = document.getElementById('peerInput').value;
+    conn = peer.connect(id);
+    myColor = 'b';
+
+    conn.on('open', startConn);
+}
+
+function startConn() {
+    document.getElementById('status').innerText = "Connected";
+    conn.on('data', data => {
+        game.load(data.fen);
+        board.position(data.fen);
+    });
+}
+
+function send() {
+    if (conn && conn.open) {
+        conn.send({ fen: game.fen() });
+    }
+}
+
+/* CLICK SYSTEM */
+function onSquareClick(square) {
+
+    if (game.game_over()) return;
+
+    if (selected === null) {
+
+        var p = game.get(square);
+        if (!p || p.color !== myColor) return;
+
+        selected = square;
+        return;
+    }
+
+    var move = game.move({
+        from: selected,
+        to: square,
+        promotion: 'q'
+    });
+
+    selected = null;
+
+    if (!move) return;
+
+    board.position(game.fen());
+    send();
+}
+
+/* BOARD */
+board = Chessboard('board', {
+    draggable: false,
+    position: 'start'
+});
+
+/* CLICK EVENT */
+$('#board').on('click', '.square-55d63', function () {
+
+    var c = $(this).attr('class').split(' ');
+
+    for (var i = 0; i < c.length; i++) {
+        if (c[i].startsWith('square-') && c[i] !== 'square-55d63') {
+            onSquareClick(c[i].replace('square-', ''));
+        }
+    }
+});
+
+</script>
+
+</body>
+  </html>
